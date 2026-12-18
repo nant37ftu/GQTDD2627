@@ -9,7 +9,6 @@ window.AppViews.Orders = (function () {
       kpiStaffId: userId || '',
       orderType: 'ship',
       address: '',
-      pickupPoint: '',
       shipFee: 0,
       shipperId: '',
       scheduledDate: '',
@@ -82,38 +81,6 @@ window.AppViews.Orders = (function () {
     if (!draft.kpiStaffId && user) {
       draft.kpiStaffId = user.id;
     }
-
-    // Quầy lấy hàng: ghi cho cả đơn giao (shipper biết lấy ở đâu) lẫn đơn lấy tại quầy.
-    var names = pickupNames();
-    if (names.length && names.indexOf(draft.pickupPoint) === -1) {
-      var remembered = '';
-      try { remembered = sessionStorage.getItem(PICKUP_KEY) || ''; } catch (e) { /* bỏ qua */ }
-      draft.pickupPoint = names.indexOf(remembered) !== -1 ? remembered : names[0];
-    }
-  }
-
-  var PICKUP_KEY = 'bbb-od-pickup';
-
-  function pickupNames() {
-    return (window.AppStore.getState().pickupPoints || []).map(function (p) {
-      return p.name;
-    });
-  }
-
-  function setPickup(name) {
-    draft.pickupPoint = name;
-    try { sessionStorage.setItem(PICKUP_KEY, name); } catch (e) { /* bỏ qua */ }
-  }
-
-  function pickupOptions(selected) {
-    var esc = window.AppUtils.esc;
-    var names = pickupNames();
-    if (selected && names.indexOf(selected) === -1) names.unshift(selected);
-    return names
-      .map(function (n) {
-        return '<option value="' + esc(n) + '"' + (selected === n ? ' selected' : '') + '>' + esc(n) + '</option>';
-      })
-      .join('');
   }
 
   function findProduct(id) {
@@ -284,7 +251,7 @@ window.AppViews.Orders = (function () {
   }
 
   function orderArea(o) {
-    if (o.orderType !== 'ship') return o.pickupPoint || 'Tại quầy';
+    if (o.orderType !== 'ship') return 'Tại quầy';
     return o.address || 'Chưa ghi địa chỉ';
   }
 
@@ -362,8 +329,6 @@ window.AppViews.Orders = (function () {
       });
       parts.push(draft.address.trim(), zone ? zone.label : '');
       parts.push(draft.scheduledDate || draft.scheduledTime ? 'Hẹn ' + schedShort(draft.scheduledDate, draft.scheduledTime) : 'Giao ngay');
-    } else {
-      parts.push(draft.pickupPoint);
     }
     var text = esc(parts.filter(Boolean).join(' · '));
     return name ? text : '<span class="od-muted">Chưa nhập khách</span> · ' + text;
@@ -384,10 +349,7 @@ window.AppViews.Orders = (function () {
       ? '<div class="field od-f od-f-addr"><label class="field-label" for="ord-addr">Địa chỉ</label>' +
         '<div class="od-inp-icon">' + ic('mapPin') +
         '<input id="ord-addr" class="input" autocomplete="off" placeholder="Toà, phòng…" value="' + esc(draft.address) + '" /></div></div>'
-      : pickupNames().length
-        ? '<div class="field od-f od-f-addr"><label class="field-label" for="ord-pickup">Điểm lấy hàng</label>' +
-          '<select id="ord-pickup" class="select">' + pickupOptions(draft.pickupPoint) + '</select></div>'
-        : '';
+      : '';
 
     var shipRows = '';
     if (isShip) {
@@ -405,19 +367,7 @@ window.AppViews.Orders = (function () {
 
       var schedChipLabel = hasSched ? 'Hẹn ' + schedShort(draft.scheduledDate, draft.scheduledTime) : 'Hẹn giờ…';
 
-      var pkNames = pickupNames();
       shipRows =
-        (pkNames.length > 1
-          ? '<div class="od-chiprow chip-scroll" aria-label="Lấy hàng tại">' +
-            '<span class="od-chiprow-label">Lấy hàng tại</span>' +
-            pkNames
-              .map(function (n) {
-                var on = draft.pickupPoint === n;
-                return '<button type="button" class="chip' + (on ? ' active' : '') + '" data-pickup="' + esc(n) + '" aria-pressed="' + on + '">' + esc(n) + '</button>';
-              })
-              .join('') +
-            '</div>'
-          : '') +
         '<div class="od-chiprow chip-scroll" aria-label="Địa điểm nhanh">' +
         '<span class="od-chiprow-label">Đến nhanh</span>' +
         state.quickLocations
@@ -463,7 +413,7 @@ window.AppViews.Orders = (function () {
       ic('chevRight') +
       '</button>' +
       '<div class="od-cust-body" id="od-cust-body">' +
-      '<div class="od-cust-row">' +
+      '<div class="od-cust-row' + (isShip ? ' has-addr' : '') + '">' +
       '<div class="seg seg-sm od-type" role="group" aria-label="Loại đơn">' +
       '<button type="button" class="' + (isShip ? 'active' : '') + '" data-order-type="ship" aria-pressed="' + isShip + '">' + ic('truck') + 'Giao tận nơi</button>' +
       '<button type="button" class="' + (!isShip ? 'active' : '') + '" data-order-type="pickup" aria-pressed="' + !isShip + '">' + ic('store') + 'Lấy tại quầy</button>' +
@@ -870,7 +820,6 @@ window.AppViews.Orders = (function () {
       '<dl class="od-dl">' +
       (o.customerPhone ? '<dt>SĐT</dt><dd><a class="mono" href="tel:' + esc(o.customerPhone) + '">' + esc(o.customerPhone) + '</a></dd>' : '') +
       '<dt>' + (o.orderType === 'ship' ? 'Giao tới' : 'Nhận tại') + '</dt><dd>' + esc(orderArea(o)) + '</dd>' +
-      (o.orderType === 'ship' && o.pickupPoint ? '<dt>Lấy hàng</dt><dd>' + esc(o.pickupPoint) + '</dd>' : '') +
       (sched ? '<dt>Hẹn</dt><dd>' + esc(sched) + '</dd>' : '') +
       (o.note ? '<dt>Ghi chú</dt><dd>' + esc(o.note) + '</dd>' : '') +
       (people.length ? '<dt>Nhân sự</dt><dd>' + people.map(function (p) { return esc(p[0] + ': ' + p[1]); }).join(' · ') + '</dd>' : '') +
@@ -967,9 +916,6 @@ window.AppViews.Orders = (function () {
       '<div class="field"><label class="field-label" for="ed-addr">Địa chỉ giao</label><input id="ed-addr" class="input" value="' + esc(o.address) + '" /></div>' +
       '<div class="field"><label class="field-label" for="ed-ship">Phí ship (đ)</label><input id="ed-ship" type="number" inputmode="numeric" min="0" step="1000" class="input mono" value="' + Number(o.shipFee || 0) + '" /></div>' +
       '</div>' +
-      (pickupNames().length > 1
-        ? '<div class="field"><label class="field-label" for="ed-pickup">' + (o.orderType === 'ship' ? 'Lấy hàng tại' : 'Điểm lấy hàng') + '</label><select id="ed-pickup" class="select">' + pickupOptions(o.pickupPoint) + '</select></div>'
-        : '') +
       '<div class="field"><span class="field-label">Hẹn giao</span>' +
       '<div class="od-edit-sched">' +
       '<input id="ed-sched-date" type="date" class="input" aria-label="Ngày hẹn" value="' + esc(o.scheduledDate || '') + '" />' +
@@ -1114,18 +1060,6 @@ window.AppViews.Orders = (function () {
         if (rerender) window.AppMain.render();
       });
     };
-    var pickupSel = root.querySelector('#ord-pickup');
-    if (pickupSel) {
-      pickupSel.addEventListener('change', function (e) {
-        setPickup(e.target.value);
-      });
-    }
-    root.querySelectorAll('[data-pickup]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        setPickup(btn.getAttribute('data-pickup'));
-        window.AppMain.render();
-      });
-    });
     bindSelect('ord-creator', 'createdBy', true);
     bindSelect('ord-kpi', 'kpiStaffId', true);
     bindSelect('ord-shipper', 'shipperId', true);
@@ -1505,10 +1439,6 @@ window.AppViews.Orders = (function () {
         }
         if (edShipper) {
           patch.shipperId = edShipper.value;
-        }
-        var edPickup = root.querySelector('#ed-pickup');
-        if (edPickup) {
-          patch.pickupPoint = edPickup.value;
         }
         window.AppStore.updateOrderDetails(editingOrderId, patch);
         editingOrderId = null;

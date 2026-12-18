@@ -67,12 +67,6 @@ window.AppViews.Shipper = (function () {
     return { tone: 'blue', title: 'Đến quầy lấy hàng', sub: 'Đơn tạo lúc ' + o.time };
   }
 
-  function pickupName(o, state) {
-    if (o.pickupPoint) return o.pickupPoint;
-    var p = (state.pickupPoints || [])[0];
-    return p ? p.name : 'Quầy BaBayBite';
-  }
-
   // Đơn mới được giao cho mình trong lúc đang mở app → banner trong luồng 5 giây.
   function trackNew(userId, active) {
     if (knownUser !== userId) {
@@ -98,7 +92,7 @@ window.AppViews.Shipper = (function () {
       : '<span class="sh-thumb">' + window.AppIcons.icon(meta.icon) + '</span>';
   }
 
-  function renderFocus(o, state) {
+  function renderFocus(o) {
     var utils = window.AppUtils;
     var esc = utils.esc;
     var ic = window.AppIcons.icon;
@@ -147,7 +141,6 @@ window.AppViews.Shipper = (function () {
       '</div>' +
       due +
       '<div class="sh-route">' +
-      '<div class="sh-stop is-pick"><span class="sh-dot"></span><div><span class="sh-sl">Lấy tại</span><b>' + esc(pickupName(o, state)) + '</b></div></div>' +
       '<div class="sh-stop is-drop"><span class="sh-dot"></span><div><span class="sh-sl">Giao đến</span><b>' + esc(o.address || 'Chưa có địa chỉ') + '</b></div></div>' +
       '</div>' +
       (o.address
@@ -196,7 +189,7 @@ window.AppViews.Shipper = (function () {
     );
   }
 
-  function renderActive(active, state) {
+  function renderActive(active) {
     var esc = window.AppUtils.esc;
     var ic = window.AppIcons.icon;
     var html = '';
@@ -219,7 +212,7 @@ window.AppViews.Shipper = (function () {
       );
     }
     var focus = active.find(function (o) { return o.id === focusId; }) || active[0];
-    return html + renderFocus(focus, state) + renderNext(active.filter(function (o) { return o !== focus; }));
+    return html + renderFocus(focus) + renderNext(active.filter(function (o) { return o !== focus; }));
   }
 
   function timelineItem(o, kind) {
@@ -361,7 +354,7 @@ window.AppViews.Shipper = (function () {
     var online = sync.status === 'synced';
     var syncLabel = online ? 'Online' : sync.status === 'error' ? 'Mất kết nối' : 'Đang nối';
 
-    var body = tab === 'history' ? renderHistory(active, doneToday) : tab === 'earn' ? renderEarn(completed, fee) : renderActive(active, state);
+    var body = tab === 'history' ? renderHistory(active, doneToday) : tab === 'earn' ? renderEarn(completed, fee) : renderActive(active);
 
     var dock = '';
     if (tab === 'active' && (focus || undo)) {
