@@ -2,6 +2,8 @@ window.AppViews = window.AppViews || {};
 
 window.AppViews.Reports = (function () {
   var selectedDate = window.AppUtils.todayIso();
+  var kpiScope = 'all'; // 'all' | 'day'
+  var kpiOrderMode = 'active'; // 'active' (all non-cancelled/returned) | 'completed'
 
   function exportOrdersCsv(orders, label) {
     var utils = window.AppUtils;
@@ -32,6 +34,28 @@ window.AppViews.Reports = (function () {
     utils.downloadCsv('bao-cao-don-' + label + '.csv', rows);
   }
 
+  function buildKpiRanking(state) {
+    var utils = window.AppUtils;
+    var kpiOpts = {
+      completedOnly: kpiOrderMode === 'completed',
+      dateIso: kpiScope === 'day' ? selectedDate : ''
+    };
+    return state.staff
+      .filter(function (s) { return s.active; })
+      .map(function (s) {
+        return {
+          staff: s,
+          kpi: utils.calcStaffProductKpi(s.id, state.orders, kpiOpts)
+        };
+      })
+      .sort(function (a, b) {
+        if (b.kpi.totalSold !== a.kpi.totalSold) return b.kpi.totalSold - a.kpi.totalSold;
+        if (b.kpi.progressPct !== a.kpi.progressPct) return b.kpi.progressPct - a.kpi.progressPct;
+        if (b.kpi.revenue !== a.kpi.revenue) return b.kpi.revenue - a.kpi.revenue;
+        return String(a.staff.name || '').localeCompare(String(b.staff.name || ''), 'vi');
+      });
+  }
+
   function render() {
     var state = window.AppStore.getState();
     var utils = window.AppUtils;
@@ -57,6 +81,77 @@ window.AppViews.Reports = (function () {
     var topProds = Object.keys(prodAgg)
       .map(function (k) { return prodAgg[k]; })
       .sort(function (a, b) { return b.qty - a.qty; });
+
+    // KPI ranking for all active members
+    var kpiList = buildKpiRanking(state);
+    var kpiScopeLabel = kpiScope === 'all' ? 'Toàn đợt' : 'Ngày ' + utils.formatDateVi(selectedDate);
+    var kpiModeLabel = kpiOrderMode === 'active'
+      ? 'Mọi đơn bán (trừ huỷ/hoàn)'
+      : 'Chỉ đơn đã hoàn thành';
+    var kpiDoneMembers = kpiList.filter(function (r) { return r.kpi.totalRemaining === 0; }).length;
+    var kpiSumOrders = kpiList.reduce(function (s, r) { return s + r.kpi.ordersCount; }, 0);
+    var kpiSumSold = kpiList.reduce(function (s, r) { return s + r.kpi.totalSold; }, 0);
+    var kpiSumTarget = kpiList.reduce(function (s, r) { return s + r.kpi.totalTarget; }, 0);
+    var kpiSumRemaining = kpiList.reduce(function (s, r) { return s + r.kpi.totalRemaining; }, 0);
+    var kpiSumRev = kpiList.reduce(function (s, r) { return s + r.kpi.revenue; }, 0);
+    var kpiAvgPct = kpiList.length
+      ? Math.round(kpiList.reduce(function (s, r) { return s + r.kpi.progressPct; }, 0) / kpiList.length)
+      : 0;
+
+    var kpiRows = kpiList
+      .map(function (r, idx) {
+        var rank = idx + 1;
+        var rankHtml = rank === 1
+          ? '<span class="badge badge-amber mono">#1</span>'
+          : rank === 2
+            ? '<span class="badge badge-blue mono">#2</span>'
+            : rank === 3
+              ? '<span class="badge badge-accent mono">#3</span>'
+              : '<span class="mono muted">#' + rank + '</span>';
+        var remBadge = r.kpi.totalRemaining === 0
+          ? '<span class="badge badge-green">Đạt</span>'
+          : '<span class="badge ' + (r.kpi.totalSold > 0 ? 'badge-amber' : 'badge-red') + '">Còn ' + r.kpi.totalRemaining + '</span>';
+        return (
+          '<tr>' +
+          '<td style="text-align:center">' + rankHtml + '</td>' +
+          '<td><strong>' + esc(r.staff.name) + '</strong> <span class="mono muted" style="font-size:12px">@' + esc(r.staff.username) + '</span></td>' +
+          '<td class="mono" style="text-align:center">' + r.kpi.ordersCount + '</td>' +
+          '<td class="mono" style="text-align:center"><strong>' + r.kpi.totalSold + '</strong><span class="muted">/' + r.kpi.totalTarget + '</span></td>' +
+          '<td class="mono" style="text-align:center">' + remBadge + '</td>' +
+          '<td class="mono muted" style="text-align:center">' + r.kpi.completedDishes + '/' + r.kpi.totalDishes + '</td>' +
+          '<td style="min-width:130px">' +
+          '<div class="kpi-prog-cell">' +
+          '<div class="kpi-progress-track"><div class="kpi-progress-fill' + (r.kpi.totalRemaining === 0 ? ' is-done' : '') + '" style="width:' + r.kpi.progressPct + '%"></div></div>' +
+          '<span class="mono muted" style="font-size:12px;min-width:34px;text-align:right">' + r.kpi.progressPct + '%</span>' +
+          '</div>' +
+          '</td>' +
+          '<td class="mono" style="text-align:right"><strong>' + utils.formatVnd(r.kpi.revenue) + '</strong></td>' +
+          '</tr>'
+        );
+      })
+      .join('');
+
+    var kpiTotalRow = kpiList.length
+      ? '<tr class="kpi-total-row">' +
+        '<td></td>' +
+        '<td><strong>Tổng cộng (' + kpiList.length + ' thành viên)</strong></td>' +
+        '<td class="mono" style="text-align:center"><strong>' + kpiSumOrders + '</strong></td>' +
+        '<td class="mono" style="text-align:center"><strong>' + kpiSumSold + '</strong><span class="muted">/' + kpiSumTarget + '</span></td>' +
+        '<td class="mono" style="text-align:center">' +
+        (kpiSumRemaining === 0
+          ? '<span class="badge badge-green">Đạt hết</span>'
+          : '<span class="badge badge-accent">Còn ' + kpiSumRemaining + '</span>') +
+        '</td>' +
+        '<td class="mono muted" style="text-align:center">' + kpiDoneMembers + '/' + kpiList.length + ' đạt</td>' +
+        '<td>' +
+        '<div class="kpi-prog-cell">' +
+        '<div class="kpi-progress-track"><div class="kpi-progress-fill' + (kpiSumRemaining === 0 ? ' is-done' : '') + '" style="width:' + kpiAvgPct + '%"></div></div>' +
+        '<span class="mono" style="font-size:12px;font-weight:700;min-width:34px;text-align:right">' + kpiAvgPct + '%</span>' +
+        '</div>' +
+        '</td>' +
+        '<td class="mono" style="text-align:right"><strong>' + utils.formatVnd(kpiSumRev) + '</strong></td>' +
+        '</tr>'
+      : '';
 
     // Shipper payout across all completed ship orders
     var bonus = Number(state.settings.shipBonusPerOrder) || 0;
@@ -124,6 +219,36 @@ window.AppViews.Reports = (function () {
         : '<p class="muted">Chưa có dữ liệu bán hàng trong ngày</p>') +
       '</div>' +
 
+      '<div class="card card-pad zone-card zone-teal">' +
+      '<div class="row-between" style="margin-bottom:12px;flex-wrap:wrap;gap:10px">' +
+      '<div>' +
+      '<strong class="zone-title">Xếp hạng KPI tất cả thành viên (' + esc(kpiScopeLabel) + ')</strong>' +
+      '<div class="muted" style="font-size:13px">' + kpiList.length + ' thành viên · ' + kpiDoneMembers + '/' + kpiList.length + ' đạt KPI · ' + esc(kpiModeLabel) + '</div>' +
+      '</div>' +
+      '<div class="row-gap no-print" style="flex-wrap:wrap">' +
+      '<button type="button" class="chip chip-sm ' + (kpiScope === 'all' ? 'active' : '') + '" data-rep-kpi-scope="all">Toàn đợt</button>' +
+      '<button type="button" class="chip chip-sm ' + (kpiScope === 'day' ? 'active' : '') + '" data-rep-kpi-scope="day">Theo ngày</button>' +
+      '<button type="button" class="chip chip-sm ' + (kpiOrderMode === 'active' ? 'active' : '') + '" data-rep-kpi-mode="active">Mọi đơn bán</button>' +
+      '<button type="button" class="chip chip-sm ' + (kpiOrderMode === 'completed' ? 'active' : '') + '" data-rep-kpi-mode="completed">Chỉ đơn hoàn thành</button>' +
+      '<button type="button" class="btn btn-sm btn-secondary" id="exp-kpi-csv">' + ic('download') + ' CSV KPI</button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="table-wrap"><table>' +
+      '<thead><tr>' +
+      '<th style="width:60px;text-align:center">Hạng</th>' +
+      '<th>Thành viên</th>' +
+      '<th style="text-align:center">Đơn KPI</th>' +
+      '<th style="text-align:center">Đã bán / KPI</th>' +
+      '<th style="text-align:center">Còn lại</th>' +
+      '<th style="text-align:center">Món đạt</th>' +
+      '<th>Tiến độ</th>' +
+      '<th style="text-align:right">Doanh thu KPI</th>' +
+      '</tr></thead>' +
+      '<tbody>' + (kpiRows || '<tr><td colspan="8" class="muted" style="text-align:center">Chưa có thành viên đang hoạt động</td></tr>') + '</tbody>' +
+      (kpiTotalRow ? '<tfoot>' + kpiTotalRow + '</tfoot>' : '') +
+      '</table></div>' +
+      '</div>' +
+
       '<div class="card card-pad zone-card zone-green">' +
       '<div class="row-between" style="margin-bottom:12px">' +
       '<div><strong class="zone-title">Chi phí Shipper cả đợt</strong>' +
@@ -162,6 +287,41 @@ window.AppViews.Reports = (function () {
     var printBtn = root.querySelector('#print-report');
     if (printBtn) {
       printBtn.addEventListener('click', function () { window.print(); });
+    }
+    root.querySelectorAll('[data-rep-kpi-scope]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        kpiScope = btn.getAttribute('data-rep-kpi-scope') || 'all';
+        window.AppMain.render();
+      });
+    });
+    root.querySelectorAll('[data-rep-kpi-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        kpiOrderMode = btn.getAttribute('data-rep-kpi-mode') || 'active';
+        window.AppMain.render();
+      });
+    });
+    var expKpi = root.querySelector('#exp-kpi-csv');
+    if (expKpi) {
+      expKpi.addEventListener('click', function () {
+        var list = buildKpiRanking(window.AppStore.getState());
+        var rows = [['Hạng', 'Thành viên', 'Tên đăng nhập', 'Số đơn KPI', 'Đã bán (SP)', 'Chỉ tiêu (SP)', 'Còn lại (SP)', 'Món đạt', 'Tiến độ (%)', 'Doanh thu KPI']];
+        list.forEach(function (r, idx) {
+          rows.push([
+            idx + 1,
+            r.staff.name,
+            r.staff.username,
+            r.kpi.ordersCount,
+            r.kpi.totalSold,
+            r.kpi.totalTarget,
+            r.kpi.totalRemaining,
+            r.kpi.completedDishes + '/' + r.kpi.totalDishes,
+            r.kpi.progressPct + '%',
+            r.kpi.revenue
+          ]);
+        });
+        var suffix = kpiScope === 'all' ? 'toan-dot' : selectedDate;
+        window.AppUtils.downloadCsv('xep-hang-kpi-' + suffix + '.csv', rows);
+      });
     }
     var expShip = root.querySelector('#exp-ship-csv');
     if (expShip) {
