@@ -395,20 +395,11 @@
   text-align: right;
 }
 
-/* Lộ trình: điểm lấy → điểm giao */
+/* Địa chỉ giao hàng */
 .sh-route {
   display: grid;
   gap: 14px;
   position: relative;
-}
-
-.sh-route::before {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 14px;
-  bottom: 18px;
-  border-left: 2px dotted var(--border-strong);
 }
 
 .sh-stop {

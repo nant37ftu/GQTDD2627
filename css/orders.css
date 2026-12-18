@@ -80,11 +80,11 @@
 }
 
 @container (min-width: 860px) {
-  .od-cust-row {
+  .od-cust-row.has-addr {
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
   }
 
-  .od-cust-row .od-f-addr {
+  .od-cust-row.has-addr .od-f-addr {
     grid-column: auto;
   }
 }
