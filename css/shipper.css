@@ -704,6 +704,20 @@
   color: var(--text-secondary);
 }
 
+/* "Giao rồi, chưa thu": nền đỏ để Shipper không bấm nhầm với nút "Đã giao · đã thu" */
+.sh-row2 .btn.sh-unpaid {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+  font-weight: 600;
+}
+
+.sh-row2 .btn.sh-unpaid:hover:not(:disabled) {
+  background: var(--red-ink);
+  border-color: var(--red-ink);
+  color: #fff;
+}
+
 .sh-undo {
   display: flex;
   align-items: center;

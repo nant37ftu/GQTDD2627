@@ -368,7 +368,7 @@ window.AppViews.Shipper = (function () {
           ? '<button type="button" class="btn btn-green btn-lg btn-block sh-done" data-act="paid" data-id="' + esc(focus.id) + '">' + ic('check') +
             (focus.isPaid ? 'Đã giao · khách đã trả' : 'Đã giao · đã thu ' + utils.formatVnd(total)) + '</button>' +
             '<div class="sh-row2' + (focus.isPaid ? ' is-single' : '') + '">' +
-            (focus.isPaid ? '' : '<button type="button" class="btn btn-secondary" data-act="unpaid" data-id="' + esc(focus.id) + '">Giao rồi, chưa thu</button>') +
+            (focus.isPaid ? '' : '<button type="button" class="btn sh-unpaid" data-act="unpaid" data-id="' + esc(focus.id) + '">Giao rồi, chưa thu</button>') +
             '<button type="button" class="btn btn-secondary sh-ret" data-act="return" data-id="' + esc(focus.id) + '">' + ic('refresh') + 'Hoàn hàng</button>' +
             '</div>'
           : '') +
