@@ -40,5 +40,14 @@ export function seed() {
     { key: 'schedule:' + iso(tomorrow), value: day }
   ];
 
-  return { staff, products, orders: [], config, logs: [], chat_messages: [], chat_reads: [] };
+  // Số bịa để thử màn Tài chính & P/L.
+  const finance_items = [
+    ['milo', 'product', { name: 'Milo', unit: 'Cốc', qty: 100, price: 20000 }],
+    ['banh_quy', 'product', { name: 'Bánh quy que', unit: 'Gói', qty: 100, price: 15000 }],
+    ['fc-1', 'material', { name: 'Bột milo', amount: 800000, by: 'even', targets: ['milo'] }],
+    ['fc-2', 'material', { name: 'Bánh quy', amount: 600000, by: 'even', targets: ['banh_quy'] }],
+    ['fc-3', 'marketing', { name: 'Tờ rơi', amount: 350000, by: 'revenue', targets: [] }]
+  ].map(([id, kind, data], sort) => ({ id, kind, data, sort }));
+
+  return { staff, products, orders: [], config, logs: [], chat_messages: [], chat_reads: [], finance_items };
 }
