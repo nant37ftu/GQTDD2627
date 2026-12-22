@@ -37,4 +37,6 @@ Báo **đơn mới** cho Trưởng ca + Trực đơn đang trong ca, **đơn đ�
 - `js/views/*`, `js/app.js`: các màn hình.
 - `supabase/schema.sql`: bảng, trigger tồn kho, RPC đăng nhập PIN, RLS, realtime.
 - `supabase/push.sql`, `supabase/functions/push-notify`, `sw.js`, `js/push.js`, `manifest.webmanifest`: thông báo lên điện thoại.
+- `js/views/finance.js`, `supabase/finance.sql`: màn **Tài chính & P/L**, chỉ Admin (database chặn bằng RLS). Không ghi số liệu thật vào repo vì repo công khai.
+- `tests/finance.test.mjs`: kiểm tra công thức P/L. Chạy bằng `node tests/finance.test.mjs`.
 - `tests/store.test.mjs`: kiểm tra logic `store.js` với Supabase giả. Chạy bằng `node tests/store.test.mjs`.

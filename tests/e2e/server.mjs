@@ -11,7 +11,7 @@ import { seed } from './seed.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT = Number(process.argv[2] || 4611);
-const PK = { orders: 'num', products: 'id', staff: 'id', config: 'key', logs: 'id', chat_messages: 'id', chat_reads: ['staff_id', 'channel'] };
+const PK = { orders: 'num', products: 'id', staff: 'id', config: 'key', logs: 'id', chat_messages: 'id', chat_reads: ['staff_id', 'channel'], finance_items: 'id' };
 const keyOf = (t, r) => [].concat(PK[t]).map((k) => r[k]).join('|');
 
 const db = seed();
@@ -104,6 +104,10 @@ function query(q, me) {
   const OPS = { eq: (a, b) => String(a) === String(b), lt: (a, b) => cmp(a, b) < 0, gt: (a, b) => cmp(a, b) > 0,
     in: (a, b) => b.map(String).includes(String(a)) };
   const match = (r) => q.filters.every(([c, v, op]) => OPS[op || 'eq'](r[c], v)) && (!CHAT_RLS[q.table] || CHAT_RLS[q.table](me, r));
+  // Giống policy finance_admin trong supabase/finance.sql: người khác đọc ra rỗng, ghi thì bị từ chối.
+  if (q.table === 'finance_items' && !me.is_admin) {
+    return q.op === 'select' ? { data: [] } : { error: { code: '42501', message: 'new row violates row-level security policy for table "finance_items"' } };
+  }
   if (q.op === 'select') {
     let out = rows.filter(match);
     if (q.order) {
@@ -135,12 +139,12 @@ function query(q, me) {
     if (i !== -1) {
       const old = rows[i];
       rows[i] = { ...old, ...row };
-      broadcast(q.table, 'UPDATE', clone(rows[i]), clone(old));
+      if (q.table !== 'finance_items') broadcast(q.table, 'UPDATE', clone(rows[i]), clone(old));
       return { data: q.single ? clone(rows[i]) : [clone(rows[i])] };
     }
     rows.push(row);
     if (q.table === 'orders') stockTrigger('INSERT', null, row);
-    broadcast(q.table, 'INSERT', clone(row));
+    if (q.table !== 'finance_items') broadcast(q.table, 'INSERT', clone(row));
     return { data: q.single ? clone(row) : [clone(row)] };
   }
   if (q.op === 'update') {

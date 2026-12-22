@@ -125,6 +125,7 @@ window.AppMain = (function () {
       { id: 'shipper', group: ops, label: 'Màn shipper', sub: isAdmin ? 'Xem trước màn hình của shipper' : 'Đơn của bạn trong ca', icon: 'truck', show: isAdmin || shiftRole === 'shipper' },
       { id: 'staff_kpi', group: mgmt, label: 'Nhân sự & KPI', sub: 'Chỉ tiêu và kết quả từng người', icon: 'users', show: true },
       { id: 'reports', group: mgmt, label: 'Báo cáo', sub: 'Số liệu theo ngày, ca, sản phẩm', icon: 'chart', show: isAdmin },
+      { id: 'finance', group: mgmt, label: 'Tài chính & P/L', sub: 'Lãi lỗ, hòa vốn và chi phí, chỉ Admin thấy', icon: 'pkg', show: isAdmin },
       { id: 'leaderboard', group: mgmt, label: 'Bảng xếp hạng', sub: 'Xếp hạng doanh số', icon: 'trophy', show: true },
       { id: 'settings', group: mgmt, label: 'Cài đặt', sub: 'Nhân sự, sản phẩm, lịch ca', icon: 'settings', show: isAdmin }
     ];
@@ -352,6 +353,7 @@ window.AppMain = (function () {
     shipper: ['Shipper', 'render', 'bind'],
     staff_kpi: ['StaffKpi', 'render', 'bind'],
     reports: ['Reports', 'render', 'bind'],
+    finance: ['Finance', 'render', 'bind'],
     leaderboard: ['Leaderboard', 'render', 'bind'],
     settings: ['Settings', 'render', 'bind']
   };
