@@ -457,6 +457,19 @@ window.AppViews.Orders = (function () {
       })
       .join('');
 
+    var flashHints = (utils.FLASH_SALE_HINTS || [])
+      .map(function (h) {
+        var matched = comboInfo.combos.some(function (c) {
+          return h.ruleIds.indexOf(c.id) !== -1;
+        });
+        return (
+          '<span class="od-combo-hint' + (matched ? ' on' : '') + '">' +
+          (matched ? ic('check') : '') + 'Flash Sale ' + esc(h.name) + ' <span class="od-muted">' + esc(h.label) + '</span>' +
+          '</span>'
+        );
+      })
+      .join('');
+
     var cards = state.products
       .filter(function (p) {
         return p.visible;
@@ -512,10 +525,10 @@ window.AppViews.Orders = (function () {
       '<div class="od-cats chip-scroll" role="group" aria-label="Danh mục">' + catChips + '</div>' +
       '</div>' +
       '<details class="od-combo-hints" id="od-combos"' + (comboOpen ? ' open' : '') + '>' +
-      '<summary>' + utils.AUTO_COMBO_RULES.length + ' combo đang có' +
+      '<summary>' + utils.AUTO_COMBO_RULES.length + ' combo &amp; ' + (utils.FLASH_SALE_HINTS || []).length + ' Flash Sale đang có' +
       (comboInfo.combos.length ? ' · <span class="od-green">đã áp ' + comboInfo.combos.length + '</span>' : '') +
       ' · <span class="od-combo-xem">' + (comboOpen ? 'ẩn' : 'xem') + '</span></summary>' +
-      '<div class="od-combo-list">' + comboHints + '</div>' +
+      '<div class="od-combo-list">' + comboHints + flashHints + '</div>' +
       '</details>' +
       '<div class="od-prods" id="od-prods">' + cards + '</div>' +
       '<p class="od-empty" id="od-prods-empty"' + (anyVisible ? ' hidden' : '') + '>Không có món phù hợp</p>'
