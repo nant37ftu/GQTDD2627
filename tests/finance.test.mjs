@@ -35,11 +35,11 @@ near(r.actual.rows[0].rev, 180000); near(r.actual.rows[0].cogs, 90000);
 assert.equal(r.actual.rows[2].id, 'other'); near(r.actual.total.rev, 188000);
 near(r.actual.total.fixed, 602000); near(r.actual.total.spent, 1602000);
 
-// Bán vượt kế hoạch: vốn tăng theo giá vốn hàng đã bán. Combo: 1 milo + 1 bánh quy = 30k
+// Bán vượt kế hoạch: vốn tăng theo giá vốn hàng đã bán. Combo: 1 milo + 1 bánh quy = 25k
 r = calc(items, [order({ items: [{ name: 'Milo', price: 20000, qty: 200 }] })], 0);
 near(r.actual.rows[0].spent, 1800000 + 250000);
 r = calc(items, [order({ items: [{ name: 'Milo', price: 20000, qty: 1 }, { name: 'Bánh quy', price: 20000, qty: 1 }] })], 0);
-near(r.actual.total.rev, 30000);
+near(r.actual.total.rev, 25000);
 
 // Không bao giờ hòa vốn khi giá bán thấp hơn giá vốn; kế hoạch 0 không ra NaN
 r = calc([{ id: 'milo', kind: 'product', data: { name: 'Milo', qty: 10, price: 1000 } }, cost('material', 90000)], [], 0);

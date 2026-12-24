@@ -84,21 +84,66 @@ window.AppUtils = (function () {
       name: 'Combo siêu hời',
       desc: '1 bánh tráng + 1 xoài lắc',
       slots: ['banh_trang', 'xoai_lac'],
-      price: 22000
+      price: 20000
     },
     {
       id: 'combo_an_vat',
       name: 'Combo ăn vặt',
       desc: '1 milo + 1 bánh quy',
       slots: ['milo', 'banh_quy'],
-      price: 30000
+      price: 25000
     },
     {
       id: 'combo_xe_chieu',
       name: 'Combo xế chiều',
       desc: '1 bánh bò/bánh da lợn + 1 milo',
       slots: ['banh_bo_da_lon', 'milo'],
-      price: 35000
+      price: 30000
+    }
+  ];
+
+  var FLASH_SALE_RULES = {
+    banh_beo: [
+      { id: 'flash_banh_beo_3', name: 'Flash Sale Bánh bèo (3 bịch)', desc: '3 bịch bánh bèo', qty: 3, price: 80000 },
+      { id: 'flash_banh_beo_2', name: 'Flash Sale Bánh bèo (2 bịch)', desc: '2 bịch bánh bèo', qty: 2, price: 55000 },
+      { id: 'flash_banh_beo_1', name: 'Flash Sale Bánh bèo (1 bịch)', desc: '1 bịch bánh bèo', qty: 1, price: 30000 }
+    ],
+    banh_trang: [
+      { id: 'flash_banh_trang_2', name: 'Flash Sale Bánh tráng (2 bịch)', desc: '2 bịch bánh tráng', qty: 2, price: 15000 },
+      { id: 'flash_banh_trang_1', name: 'Flash Sale Bánh tráng (1 bịch)', desc: '1 bịch bánh tráng', qty: 1, price: 8000 }
+    ],
+    flan: [
+      { id: 'flash_banh_flan_2', name: 'Flash Sale Bánh Flan (2 cái)', desc: '2 cái bánh flan', qty: 2, price: 15000 }
+    ],
+    banh_quy: [
+      { id: 'flash_banh_quy_2', name: 'Flash Sale Bánh quy que (2 hộp)', desc: '2 hộp bánh quy que chấm sữa', qty: 2, price: 25000 }
+    ]
+  };
+
+  var FLASH_SALE_HINTS = [
+    {
+      id: 'hint_banh_beo',
+      name: 'Bánh bèo',
+      label: '30k/bịch · 55k/2 bịch · 80k/3 bịch',
+      ruleIds: ['flash_banh_beo_1', 'flash_banh_beo_2', 'flash_banh_beo_3']
+    },
+    {
+      id: 'hint_banh_trang',
+      name: 'Bánh tráng',
+      label: '8k/bịch · 15k/2 bịch',
+      ruleIds: ['flash_banh_trang_1', 'flash_banh_trang_2']
+    },
+    {
+      id: 'hint_banh_flan',
+      name: 'Bánh Flan',
+      label: '15k/2 cái',
+      ruleIds: ['flash_banh_flan_2']
+    },
+    {
+      id: 'hint_banh_quy',
+      name: 'Bánh quy que chấm sữa',
+      label: '25k/2 hộp',
+      ruleIds: ['flash_banh_quy_2']
     }
   ];
 
@@ -106,11 +151,69 @@ window.AppUtils = (function () {
     var norm = normalizeVi(itemName);
     if (!norm || norm.indexOf('combo') !== -1) return null;
     if (norm.indexOf('banh trang') !== -1) return 'banh_trang';
-    if (norm.indexOf('xoai lac') !== -1) return 'xoai_lac';
+    if (norm.indexOf('xoai') !== -1) return 'xoai_lac';
     if (norm.indexOf('milo') !== -1) return 'milo';
-    if (norm.indexOf('banh quy') !== -1) return 'banh_quy';
-    if (norm.indexOf('banh bo') !== -1 || norm.indexOf('banh da lon') !== -1) return 'banh_bo_da_lon';
+    if (norm.indexOf('banh quy') !== -1 || norm.indexOf('que cham') !== -1) return 'banh_quy';
+    if (norm.indexOf('banh bo') !== -1 || norm.indexOf('da lon') !== -1) return 'banh_bo_da_lon';
+    if (norm.indexOf('banh beo') !== -1) return 'banh_beo';
+    if (norm.indexOf('flan') !== -1 || norm.indexOf('plan') !== -1) return 'flan';
     return null;
+  }
+
+  function solveSingleSlotTiers(prices, rules) {
+    var n = prices.length;
+    if (!n || !rules || !rules.length) {
+      return { savings: 0, picks: [] };
+    }
+
+    var prefix = [0];
+    for (var i = 0; i < n; i += 1) {
+      prefix.push(prefix[i] + prices[i]);
+    }
+
+    var dp = new Array(n + 1);
+    var bundleCount = new Array(n + 1);
+    var choice = new Array(n + 1);
+    dp[0] = 0;
+    bundleCount[0] = 0;
+    choice[0] = null;
+
+    for (var idx = 1; idx <= n; idx += 1) {
+      dp[idx] = dp[idx - 1];
+      bundleCount[idx] = bundleCount[idx - 1];
+      choice[idx] = null;
+
+      for (var r = 0; r < rules.length; r += 1) {
+        var rule = rules[r];
+        if (idx < rule.qty) continue;
+        var regularPrice = prefix[idx] - prefix[idx - rule.qty];
+        var gain = regularPrice - rule.price;
+        if (gain <= 0) continue;
+        var candSavings = dp[idx - rule.qty] + gain;
+        var candBundles = bundleCount[idx - rule.qty] + 1;
+        if (
+          candSavings > dp[idx] ||
+          (candSavings === dp[idx] && candBundles < bundleCount[idx])
+        ) {
+          dp[idx] = candSavings;
+          bundleCount[idx] = candBundles;
+          choice[idx] = { rule: rule, regularPrice: regularPrice, savings: gain };
+        }
+      }
+    }
+
+    var picks = [];
+    var cur = n;
+    while (cur > 0) {
+      if (choice[cur]) {
+        picks.push(choice[cur]);
+        cur -= choice[cur].rule.qty;
+      } else {
+        cur -= 1;
+      }
+    }
+    picks.reverse();
+    return { savings: dp[n], picks: picks };
   }
 
   function calcOrderCombos(order) {
@@ -120,7 +223,9 @@ window.AppUtils = (function () {
       xoai_lac: [],
       milo: [],
       banh_quy: [],
-      banh_bo_da_lon: []
+      banh_bo_da_lon: [],
+      banh_beo: [],
+      flan: []
     };
 
     items.forEach(function (it) {
@@ -144,52 +249,139 @@ window.AppUtils = (function () {
     var totalSavings = 0;
     var totalComboCount = 0;
 
-    while (true) {
-      var bestRule = null;
-      var bestSavings = 0;
-      var bestRegular = 0;
-
-      for (var r = 0; r < AUTO_COMBO_RULES.length; r += 1) {
-        var rule = AUTO_COMBO_RULES[r];
-        var p0 = pools[rule.slots[0]];
-        var p1 = pools[rule.slots[1]];
-        if (!p0.length || !p1.length) continue;
-        var regularPrice = p0[0] + p1[0];
-        var savings = regularPrice - rule.price;
-        if (savings > bestSavings) {
-          bestSavings = savings;
-          bestRule = rule;
-          bestRegular = regularPrice;
-        }
-      }
-
-      if (!bestRule || bestSavings <= 0) break;
-
-      pools[bestRule.slots[0]].shift();
-      pools[bestRule.slots[1]].shift();
-
-      if (!appliedMap[bestRule.id]) {
-        appliedMap[bestRule.id] = {
-          id: bestRule.id,
-          name: bestRule.name,
-          desc: bestRule.desc,
-          unitPrice: bestRule.price,
+    function recordApplied(rule, regularPrice, savings) {
+      if (!appliedMap[rule.id]) {
+        appliedMap[rule.id] = {
+          id: rule.id,
+          name: rule.name,
+          desc: rule.desc,
+          unitPrice: rule.price,
           qty: 0,
           comboTotal: 0,
           regularTotal: 0,
           savings: 0
         };
-        appliedOrder.push(appliedMap[bestRule.id]);
+        appliedOrder.push(appliedMap[rule.id]);
       }
-
-      var entry = appliedMap[bestRule.id];
+      var entry = appliedMap[rule.id];
       entry.qty += 1;
-      entry.comboTotal += bestRule.price;
-      entry.regularTotal += bestRegular;
-      entry.savings += bestSavings;
-      totalSavings += bestSavings;
+      entry.comboTotal += rule.price;
+      entry.regularTotal += regularPrice;
+      entry.savings += savings;
+      totalSavings += savings;
       totalComboCount += 1;
     }
+
+    // 1. Combo siêu hời (1 bánh tráng + 1 xoài lắc = 20k) + Flash Sale Bánh tráng (8k/1, 15k/2)
+    var ruleSieuHoi = AUTO_COMBO_RULES[0];
+    var btPool = pools.banh_trang;
+    var xlPool = pools.xoai_lac;
+    var maxSieuHoi = Math.min(btPool.length, xlPool.length);
+    var bestC1 = { savings: -1, picks: [] };
+
+    for (var k = 0; k <= maxSieuHoi; k += 1) {
+      var c1Picks = [];
+      var c1Savings = 0;
+      var validK = true;
+      for (var i1 = 0; i1 < k; i1 += 1) {
+        var reg1 = btPool[i1] + xlPool[i1];
+        var gain1 = reg1 - ruleSieuHoi.price;
+        if (gain1 <= 0) {
+          validK = false;
+          break;
+        }
+        c1Savings += gain1;
+        c1Picks.push({ rule: ruleSieuHoi, regularPrice: reg1, savings: gain1 });
+      }
+      if (!validK) break;
+      var btRest = solveSingleSlotTiers(btPool.slice(k), FLASH_SALE_RULES.banh_trang);
+      var totalC1 = c1Savings + btRest.savings;
+      if (totalC1 > bestC1.savings) {
+        bestC1 = { savings: totalC1, picks: c1Picks.concat(btRest.picks) };
+      }
+    }
+    bestC1.picks.forEach(function (p) {
+      recordApplied(p.rule, p.regularPrice, p.savings);
+    });
+
+    // 2. Combo ăn vặt (25k) + Combo xế chiều (30k) + Flash Sale Bánh quy que (25k/2 hộp)
+    var ruleAnVat = AUTO_COMBO_RULES[1];
+    var ruleXeChieu = AUTO_COMBO_RULES[2];
+    var miloPool = pools.milo;
+    var bqPool = pools.banh_quy;
+    var bbPool = pools.banh_bo_da_lon;
+    var maxAnVat = Math.min(miloPool.length, bqPool.length);
+    var bestC2 = { savings: -1, picks: [] };
+
+    function evalMiloComponent(anVatCount, xeFirst) {
+      var picks = [];
+      var savings = 0;
+      var mIdx = 0;
+      var maxXe = Math.min(miloPool.length - anVatCount, bbPool.length);
+
+      if (xeFirst) {
+        for (var j = 0; j < maxXe; j += 1) {
+          var regXe = miloPool[mIdx] + bbPool[j];
+          var gainXe = regXe - ruleXeChieu.price;
+          if (gainXe <= 0) break;
+          mIdx += 1;
+          savings += gainXe;
+          picks.push({ rule: ruleXeChieu, regularPrice: regXe, savings: gainXe });
+        }
+        for (var a = 0; a < anVatCount; a += 1) {
+          if (mIdx >= miloPool.length) return null;
+          var regAv = miloPool[mIdx] + bqPool[a];
+          var gainAv = regAv - ruleAnVat.price;
+          if (gainAv <= 0) return null;
+          mIdx += 1;
+          savings += gainAv;
+          picks.push({ rule: ruleAnVat, regularPrice: regAv, savings: gainAv });
+        }
+      } else {
+        for (var a2 = 0; a2 < anVatCount; a2 += 1) {
+          var regAv2 = miloPool[mIdx] + bqPool[a2];
+          var gainAv2 = regAv2 - ruleAnVat.price;
+          if (gainAv2 <= 0) return null;
+          mIdx += 1;
+          savings += gainAv2;
+          picks.push({ rule: ruleAnVat, regularPrice: regAv2, savings: gainAv2 });
+        }
+        for (var j2 = 0; j2 < maxXe; j2 += 1) {
+          if (mIdx >= miloPool.length) break;
+          var regXe2 = miloPool[mIdx] + bbPool[j2];
+          var gainXe2 = regXe2 - ruleXeChieu.price;
+          if (gainXe2 <= 0) break;
+          mIdx += 1;
+          savings += gainXe2;
+          picks.push({ rule: ruleXeChieu, regularPrice: regXe2, savings: gainXe2 });
+        }
+      }
+
+      var bqRest = solveSingleSlotTiers(bqPool.slice(anVatCount), FLASH_SALE_RULES.banh_quy);
+      return { savings: savings + bqRest.savings, picks: picks.concat(bqRest.picks) };
+    }
+
+    for (var aCount = 0; aCount <= maxAnVat; aCount += 1) {
+      var candA = evalMiloComponent(aCount, false);
+      if (candA && candA.savings > bestC2.savings) bestC2 = candA;
+      var candB = evalMiloComponent(aCount, true);
+      if (candB && candB.savings > bestC2.savings) bestC2 = candB;
+    }
+    bestC2.picks.forEach(function (p) {
+      recordApplied(p.rule, p.regularPrice, p.savings);
+    });
+
+    // 3. Flash Sale Bánh bèo (30k/1, 55k/2, 80k/3)
+    var beoRes = solveSingleSlotTiers(pools.banh_beo, FLASH_SALE_RULES.banh_beo);
+    beoRes.picks.forEach(function (p) {
+      recordApplied(p.rule, p.regularPrice, p.savings);
+    });
+
+    // 4. Flash Sale Bánh Flan (15k/2 cái)
+    var flanRes = solveSingleSlotTiers(pools.flan, FLASH_SALE_RULES.flan);
+    flanRes.picks.forEach(function (p) {
+      recordApplied(p.rule, p.regularPrice, p.savings);
+    });
 
     return {
       combos: appliedOrder,
@@ -417,6 +609,8 @@ window.AppUtils = (function () {
     calcOrderCombos: calcOrderCombos,
     calcOrderTotal: calcOrderTotal,
     AUTO_COMBO_RULES: AUTO_COMBO_RULES,
+    FLASH_SALE_RULES: FLASH_SALE_RULES,
+    FLASH_SALE_HINTS: FLASH_SALE_HINTS,
     STAFF_KPI_TARGETS: STAFF_KPI_TARGETS,
     classifyKpiProduct: classifyKpiProduct,
     calcStaffProductKpi: calcStaffProductKpi,
